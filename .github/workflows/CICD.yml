@@ -7,6 +7,7 @@ on:
     branches: [main]
 
 jobs:
+  # ci
   CI:
     runs-on: ubuntu-latest
 
@@ -15,7 +16,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Instalar uv y Python
-        uses: astral-sh/setup-uv@v5
+        uses: astral-sh/setup-uv@v6
         with:
           enable-cache: true
 
@@ -34,18 +35,21 @@ jobs:
       - name: tests
         run: uv run pytest -v
 
-#cd
-build:
-  needs: CI
-  if: github.ref == "refs/head/main"
-  runs-on: ubuntu-latest
-  steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - name: Construir el paquete
-        run: uv build
-      - name: Guardar el paquete
-        uses: actions/upload-artifact@v4
+  # cd
+  build:
+    needs: CI
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+       - uses: actions/checkout@v4
+       - uses: astral-sh/setup-uv@v6
+       - name: Construir el paquete
+         run: uv build
+       - name: Guardar el paquete
+         uses: actions/upload-artifact@v4
+         with:
+          name: ts_sgimet-dist
+          path: dist/
 
 
 
