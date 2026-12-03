@@ -5,7 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TypedDict
+
 import s3fs
+
 
 class GOESBundle(TypedDict):
     glm: list[Path]
