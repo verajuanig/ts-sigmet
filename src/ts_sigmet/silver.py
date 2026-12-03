@@ -71,7 +71,9 @@ def leer_glm(
         Coordenadas y banderas de calidad de los flashes.
     """
 
-    accum_lats, accum_lons, accum_quality = [], [], []
+    accum_lats: list[np.ndarray] = []
+    accum_lons: list[np.ndarray] = []
+    accum_quality: list[np.ndarray] = []
 
     quality_attributes = {}
 
@@ -468,10 +470,12 @@ def validar_archivos(archivos: ArchivosGOES) -> None:
         if not fp.is_file():
             faltantes.append(str(fp))
 
-    for producto in ["c13", "ctpf"]:
+    for producto in ("c13", "ctpf"):
         fp = archivos[producto]
 
-        if not fp.is_file():
+        if fp in None:
+            faltantes.append(f"No se encontro el archivo {producto.upper()}")
+        elif not fp.is_file():
             faltantes.append(str(fp))
 
     if faltantes:
@@ -507,7 +511,7 @@ def procesar_goes(
         Ruta del archivo NetCDF generado.
     """
 
-    validar_archivos(ArchivosGOES)
+    validar_archivos(archivos)
 
     # GLM
     glm = leer_glm(

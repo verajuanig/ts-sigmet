@@ -4,8 +4,14 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-
+from typing import TypedDict
 import s3fs
+
+class GOESBundle(TypedDict):
+    glm: list[Path]
+    c13: Path | None
+    ctpf: Path | None
+
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
@@ -164,7 +170,7 @@ def download_goes_bundle(
     glm_window_minutes: int = 5,
     max_workers: int = 8,
     overwrite: bool = False,
-) -> dict[str, list[Path] | Path | None]:
+) -> GOESBundle:
     """
     Descarga en paralelo C13, CTPF y todos los archivos GLM de la ventana asociada.
     """
@@ -182,7 +188,7 @@ def download_goes_bundle(
     ctpf_s3 = find_closest_abi_file(fs, target_time, bucket, product="ABI-L2-CTPF")
     glm_s3_list = find_glm_files(fs, target_time, bucket, minutes=glm_window_minutes)
 
-    results: dict[str, list[Path] | Path | None] = {
+    results: GOESBundle = {
         "c13": None,
         "ctpf": None,
         "glm": [],

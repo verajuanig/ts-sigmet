@@ -30,9 +30,22 @@ jobs:
 
       - name: Tipos
         run: uv run mypy src
-        
+
       - name: tests
         run: uv run pytest -v
+
+#cd
+build:
+  needs: CI
+  if: github.ref == "refs/head/main"
+  runs-on: ubuntu-latest
+  steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Construir el paquete
+        run: uv build
+      - name: Guardar el paquete
+        uses: actions/upload-artifact@v4
 
 
 
