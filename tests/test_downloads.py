@@ -1,4 +1,4 @@
-
+from pathlib import Path
 
 
 archivos = {'c13': PosixPath('../datos_goes/bronze/ABI-L2-CMIPF-C13/2026/11/15/18/OR_ABI-L2-CMIPF-M6C13_G19_s20263191850209_e20263191859528_c20263191900002.nc'),
