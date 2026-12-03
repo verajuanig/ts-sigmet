@@ -1,13 +1,13 @@
 from __future__ import annotations
 
-from pathlib import Path
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import TypedDict, Sequence, Mapping
-from datetime import datetime, timezone
-import warnings
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import TypedDict
 
-import numpy as np
 import cartopy.crs as ccrs
+import numpy as np
 from netCDF4 import Dataset
 
 
@@ -50,7 +50,6 @@ class ABIData:
 ##===========================================================================##
 
 
-
 def leer_glm(
     archivos: Sequence[Path],
     bounds: Mapping[str, float],
@@ -73,60 +72,53 @@ def leer_glm(
     """
 
     accum_lats, accum_lons, accum_quality = [], [], []
-    
+
     quality_attributes = {}
 
-    for i,fp in enumerate(archivos):
+    for i, fp in enumerate(archivos):
+        with open(fp, "rb") as f, Dataset("dummy", mode="r", memory=f.read()) as nc:
+            if i == 0:
+                quality_info = nc.variables["flash_quality_flag"]
 
-        with open(fp, "rb") as f:
-            with Dataset("dummy", mode="r", memory=f.read()) as nc:
-                
-                if i == 0:
-                    quality_info = nc.variables["flash_quality_flag"]
+                quality_attributes = {
+                    name: getattr(quality_info, name)
+                    for name in ["flag_values", "flag_meanings", "long_name"]
+                    if hasattr(quality_info, name)
+                }
 
-                    quality_attributes = {
-                            name: getattr(quality_info, name)
-                            for name in ["flag_values", "flag_meanings", "long_name"]
-                            if hasattr(quality_info, name)
-                    }
+            lats = np.ma.asarray(nc.variables["flash_lat"][:])
+            lons = np.ma.asarray(nc.variables["flash_lon"][:])
+            quality = np.ma.asarray(nc.variables["flash_quality_flag"][:])
 
-                lats = np.ma.asarray(nc.variables["flash_lat"][:])
-                lons = np.ma.asarray(nc.variables["flash_lon"][:])
-                quality = np.ma.asarray(
-                    nc.variables["flash_quality_flag"][:]
-                )
-                
+            valid = (
+                ~np.ma.getmaskarray(lats)
+                & ~np.ma.getmaskarray(lons)
+                & ~np.ma.getmaskarray(quality)
+            )
 
-                valid = (
-                    ~np.ma.getmaskarray(lats)
-                    & ~np.ma.getmaskarray(lons)
-                    & ~np.ma.getmaskarray(quality)
-                )
+            mask = (
+                valid
+                & (lats >= bounds["data_lat_min"])
+                & (lats <= bounds["data_lat_max"])
+                & (lons >= bounds["data_lon_min"])
+                & (lons <= bounds["data_lon_max"])
+            )
 
-                mask = (
-                    valid
-                    & (lats >= bounds["data_lat_min"])
-                    & (lats <= bounds["data_lat_max"])
-                    & (lons >= bounds["data_lon_min"])
-                    & (lons <= bounds["data_lon_max"])
-                )
-
-                accum_lats.extend(lats[mask])
-                accum_lons.extend(lons[mask])
-                accum_quality.extend(quality[mask])
+            accum_lats.extend(lats[mask])
+            accum_lons.extend(lons[mask])
+            accum_quality.extend(quality[mask])
 
     all_lats = np.asarray(accum_lats)
     all_lons = np.asarray(accum_lons)
     all_quality = np.asarray(accum_quality)
-    
+
     # Aplicamos filtro de calidad a los flashes
     good = all_quality == 0
-    
+
     return GLMData(
         lat_raw=all_lats,
         lon_raw=all_lons,
         quality=all_quality,
-
         lat=all_lats[good],
         lon=all_lons[good],
         quality_attributes=quality_attributes,
@@ -135,7 +127,6 @@ def leer_glm(
 
 
 ##===========================================================================##
-
 
 
 def _obtener_slice(
@@ -155,20 +146,15 @@ def _obtener_slice(
 
     """
 
-    idx = np.where(
-        (coordenada >= minimo) & (coordenada <= maximo)
-    )[0]
+    idx = np.where((coordenada >= minimo) & (coordenada <= maximo))[0]
 
     if len(idx) == 0:
-        raise ValueError(
-            f"No se encontraron coordenadas entre {minimo} y {maximo}."
-        )
+        raise ValueError(f"No se encontraron coordenadas entre {minimo} y {maximo}.")
 
     return slice(idx[0], idx[-1] + 1)
 
 
 ##===========================================================================##
-
 
 
 def leer_abi(
@@ -202,127 +188,112 @@ def leer_abi(
         Datos originales, filtrados, DQF, coordenadas y proyección.
     """
 
-    with open(archivo, "rb") as f:
-        with Dataset("dummy", mode="r", memory=f.read()) as nc:
+    with open(archivo, "rb") as f, Dataset("dummy", mode="r", memory=f.read()) as nc:
+        # Información de proyección
+        proj_info = nc.variables["goes_imager_projection"]
 
-            # Información de proyección
-            proj_info = nc.variables["goes_imager_projection"]
+        h = proj_info.perspective_point_height
+        lon_origin = proj_info.longitude_of_projection_origin
 
-            h = proj_info.perspective_point_height
-            lon_origin = proj_info.longitude_of_projection_origin
-            
-            sweep_axis = getattr(proj_info, "sweep_angle_axis", "x")
+        sweep_axis = getattr(proj_info, "sweep_angle_axis", "x")
 
-            abi_crs = ccrs.Geostationary(
-                central_longitude=lon_origin,
-                satellite_height=h,
-                sweep_axis=sweep_axis,
+        abi_crs = ccrs.Geostationary(
+            central_longitude=lon_origin,
+            satellite_height=h,
+            sweep_axis=sweep_axis,
+        )
+
+        # Coordenadas proyectadas
+        x_full = nc.variables["x"][:] * h
+        y_full = nc.variables["y"][:] * h
+
+        # Límites del dominio
+        if projected_bounds is None:
+            pt_ul = abi_crs.transform_point(
+                bounds["data_lon_min"],
+                bounds["data_lat_max"],
+                ccrs.PlateCarree(),
             )
 
-            # Coordenadas proyectadas
-            x_full = nc.variables["x"][:] * h
-            y_full = nc.variables["y"][:] * h
-
-            # Límites del dominio
-            if projected_bounds is None:
-
-                pt_ul = abi_crs.transform_point(
-                    bounds["data_lon_min"],
-                    bounds["data_lat_max"],
-                    ccrs.PlateCarree(),
-                )
-
-                pt_lr = abi_crs.transform_point(
-                    bounds["data_lon_max"],
-                    bounds["data_lat_min"],
-                    ccrs.PlateCarree(),
-                )
-
-                x_min, x_max = sorted((pt_ul[0], pt_lr[0]))
-                y_min, y_max = sorted((pt_ul[1], pt_lr[1]))
-
-                projected_bounds = (x_min, x_max, y_min, y_max)
-
-            else:
-                x_min, x_max, y_min, y_max = projected_bounds
-
-            # Índices espaciales
-            sx = _obtener_slice(x_full, x_min, x_max)
-            sy = _obtener_slice(y_full, y_min, y_max)
-
-            # Datos originales y DQF
-            raw = np.ma.asarray(
-                nc.variables[variable][sy, sx]
+            pt_lr = abi_crs.transform_point(
+                bounds["data_lon_max"],
+                bounds["data_lat_min"],
+                ccrs.PlateCarree(),
             )
 
-            dqf = np.ma.asarray(
-                nc.variables["DQF"][sy, sx]
-            )
-            
-            dqf_info = nc.variables["DQF"]
-            dqf_attributes = {
-                    name: getattr(dqf_info, name)
-                    for name in ["flag_values", "flag_meanings", "long_name"]
-                    if hasattr(dqf_info, name)
-            }
+            x_min, x_max = sorted((pt_ul[0], pt_lr[0]))
+            y_min, y_max = sorted((pt_ul[1], pt_lr[1]))
 
-            # Conversión de unidades
-            if kelvin_to_celsius:
-                values = raw - 273.15
-                units = "degree_Celsius"
-            else:
-                values = raw.copy()
-                units = getattr(nc.variables[variable], "units", "")
+            projected_bounds = (x_min, x_max, y_min, y_max)
 
-            raw_units = getattr(nc.variables[variable], "units", "")
+        else:
+            x_min, x_max, y_min, y_max = projected_bounds
 
-            # Filtrado DQF = 0
-            good = (
-                (np.ma.filled(dqf, -1) == 0)
-                & ~np.ma.getmaskarray(raw)
-            )
+        # Índices espaciales
+        sx = _obtener_slice(x_full, x_min, x_max)
+        sy = _obtener_slice(y_full, y_min, y_max)
 
-            data = np.ma.masked_where(~good, values)
+        # Datos originales y DQF
+        raw = np.ma.asarray(nc.variables[variable][sy, sx])
 
-            # Atributos de la variable
-            var_info = nc.variables[variable]
+        dqf = np.ma.asarray(nc.variables["DQF"][sy, sx])
 
-            units = getattr(var_info, "units", "")
-            long_name = getattr(var_info, "long_name", variable)
+        dqf_info = nc.variables["DQF"]
+        dqf_attributes = {
+            name: getattr(dqf_info, name)
+            for name in ["flag_values", "flag_meanings", "long_name"]
+            if hasattr(dqf_info, name)
+        }
 
-            if kelvin_to_celsius:
-                units = "degree_Celsius"
+        # Conversión de unidades
+        if kelvin_to_celsius:
+            values = raw - 273.15
+            units = "degree_Celsius"
+        else:
+            values = raw.copy()
+            units = getattr(nc.variables[variable], "units", "")
 
-            projection = {
-                "perspective_point_height": h,
-                "longitude_of_projection_origin": lon_origin,
-                "latitude_of_projection_origin": (
-                    proj_info.latitude_of_projection_origin
-                ),
-                "sweep_angle_axis": getattr(
-                    proj_info, "sweep_angle_axis", "x"
-                ),
-            }
+        raw_units = getattr(nc.variables[variable], "units", "")
 
-            return ABIData(
-                raw=raw,
-                data=data,
-                dqf=dqf,
-                dqf_attributes=dqf_attributes,
-                x=x_full[sx],
-                y=y_full[sy],
-                variable=variable,
-                raw_units=raw_units,
-                units=units,
-                long_name=long_name,
-                source=archivo.name,
-                projection=projection,
-                projected_bounds=projected_bounds,
-            )
+        # Filtrado DQF = 0
+        good = (np.ma.filled(dqf, -1) == 0) & ~np.ma.getmaskarray(raw)
+
+        data = np.ma.masked_where(~good, values)
+
+        # Atributos de la variable
+        var_info = nc.variables[variable]
+
+        units = getattr(var_info, "units", "")
+        long_name = getattr(var_info, "long_name", variable)
+
+        if kelvin_to_celsius:
+            units = "degree_Celsius"
+
+        projection = {
+            "perspective_point_height": h,
+            "longitude_of_projection_origin": lon_origin,
+            "latitude_of_projection_origin": (proj_info.latitude_of_projection_origin),
+            "sweep_angle_axis": getattr(proj_info, "sweep_angle_axis", "x"),
+        }
+
+        return ABIData(
+            raw=raw,
+            data=data,
+            dqf=dqf,
+            dqf_attributes=dqf_attributes,
+            x=x_full[sx],
+            y=y_full[sy],
+            variable=variable,
+            raw_units=raw_units,
+            units=units,
+            long_name=long_name,
+            source=archivo.name,
+            projection=projection,
+            projected_bounds=projected_bounds,
+        )
 
 
 ##===========================================================================##
-
 
 
 def _guardar_grupo_abi(
@@ -369,11 +340,15 @@ def _guardar_grupo_abi(
 
     # Bandera de calidad
     var = group.createVariable(
-        "DQF", "u1", ("y", "x"), zlib=True, complevel=4,
+        "DQF",
+        "u1",
+        ("y", "x"),
+        zlib=True,
+        complevel=4,
     )
-    
+
     var[:] = abi.dqf
-    
+
     for name, value in abi.dqf_attributes.items():
         setattr(var, name, value)
 
@@ -410,14 +385,13 @@ def guardar_producto_goes(
     output_file = output_dir / f"producto_GOES_{date}.nc"
 
     with Dataset(output_file, "w", format="NETCDF4") as nc_out:
-
         # ----------------------------------
         # Metadatos globales
         # ----------------------------------
 
         nc_out.title = "GOES-19 GLM and ABI processed data"
         nc_out.satellite = "GOES-19"
-        nc_out.date_created = datetime.now(timezone.utc).isoformat()
+        nc_out.date_created = datetime.now(UTC).isoformat()
         nc_out.reference_time = date
 
         nc_out.data_lon_min = bounds["data_lon_min"]
@@ -442,30 +416,26 @@ def guardar_producto_goes(
 
         group.createDimension("n_flash_raw", len(glm.lat_raw))
         group.createDimension("n_flash", len(glm.lat))
-        
+
         variables = [
-                ("flash_lat_raw", glm.lat_raw, "n_flash_raw", "degrees_north"),
-                ("flash_lon_raw", glm.lon_raw, "n_flash_raw", "degrees_east"),
-                ("flash_quality_flag", glm.quality, "n_flash_raw", ""),
-                ("flash_lat", glm.lat, "n_flash", "degrees_north"),
-                ("flash_lon", glm.lon, "n_flash", "degrees_east"),
+            ("flash_lat_raw", glm.lat_raw, "n_flash_raw", "degrees_north"),
+            ("flash_lon_raw", glm.lon_raw, "n_flash_raw", "degrees_east"),
+            ("flash_quality_flag", glm.quality, "n_flash_raw", ""),
+            ("flash_lat", glm.lat, "n_flash", "degrees_north"),
+            ("flash_lon", glm.lon, "n_flash", "degrees_east"),
         ]
         for name, values, dimension, units in variables:
-
-            var = group.createVariable(
-                name, values.dtype, (dimension,), zlib=True
-            )
+            var = group.createVariable(name, values.dtype, (dimension,), zlib=True)
 
             var[:] = values
 
             if units:
                 var.units = units
-            
-            #Atributos originales de la bandera de calidad
+
+            # Atributos originales de la bandera de calidad
             if name == "flash_quality_flag":
                 for attr, value in glm.quality_attributes.items():
                     setattr(var, attr, value)
-
 
         # ----------------------------------
         # Grupo ABI C13
@@ -507,13 +477,11 @@ def validar_archivos(archivos: ArchivosGOES) -> None:
     if faltantes:
         raise FileNotFoundError(
             "No se puede generar el producto Silver. "
-            "Faltan archivos requeridos:\n- "
-            + "\n- ".join(faltantes)
+            "Faltan archivos requeridos:\n- " + "\n- ".join(faltantes)
         )
 
 
 ##===========================================================================##
-
 
 
 def procesar_goes(
@@ -538,7 +506,7 @@ def procesar_goes(
     Path
         Ruta del archivo NetCDF generado.
     """
-    
+
     validar_archivos(ArchivosGOES)
 
     # GLM
@@ -557,10 +525,10 @@ def procesar_goes(
 
     # ABI CTPF
     ctpf = leer_abi(
-            archivo=archivos["ctpf"],
-            bounds=bounds,
-            variable="PRES",
-            projected_bounds=c13.projected_bounds,
+        archivo=archivos["ctpf"],
+        bounds=bounds,
+        variable="PRES",
+        projected_bounds=c13.projected_bounds,
     )
 
     # Guardado
@@ -590,4 +558,3 @@ output_file = procesar_goes(
 print(f"Producto generado: {output_file}")
 
 """
-

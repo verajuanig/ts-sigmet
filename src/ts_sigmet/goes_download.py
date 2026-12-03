@@ -1,15 +1,14 @@
+import logging
 import os
 import re
-import logging
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from datetime import datetime, timedelta, timezone
-from typing import List, Optional, Dict
-from concurrent.futures import ThreadPoolExecutor, as_completed
+
 import s3fs
 
 logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(message)s"
+    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s"
 )
 logger = logging.getLogger(__name__)
 
@@ -28,28 +27,27 @@ def get_s3_client() -> s3fs.S3FileSystem:
     return s3fs.S3FileSystem(anon=True)
 
 
-def _parse_goes_start_time(filepath: str) -> Optional[datetime]:
+def _parse_goes_start_time(filepath: str) -> datetime | None:
     """Extrae el datetime UTC de inicio de escaneo desde el nombre del archivo NetCDF."""
     match = START_TIME_REGEX.search(os.path.basename(filepath))
     if not match:
         return None
     year, doy, hour, minute, second = map(int, match.groups())
-    dt = datetime(year, 1, 1, hour, minute, second, tzinfo=timezone.utc) + timedelta(days=doy - 1)
+    dt = datetime(year, 1, 1, hour, minute, second, tzinfo=UTC) + timedelta(
+        days=doy - 1
+    )
     return dt
 
 
 def find_glm_files(
-    fs: s3fs.S3FileSystem,
-    start_time: datetime,
-    bucket_name: str,
-    minutes: int = 5
-) -> List[str]:
+    fs: s3fs.S3FileSystem, start_time: datetime, bucket_name: str, minutes: int = 5
+) -> list[str]:
     """
     Lista los archivos GLM-L2-LCFA en [start_time, start_time + minutes)
     haciendo un único listado por hora en S3.
     """
     if start_time.tzinfo is None:
-        start_time = start_time.replace(tzinfo=timezone.utc)
+        start_time = start_time.replace(tzinfo=UTC)
     end_time = start_time + timedelta(minutes=minutes)
 
     # Identificar todas las horas UTC que abarca la ventana (por si cruza cambio de hora)
@@ -83,20 +81,24 @@ def find_closest_abi_file(
     target_time: datetime,
     bucket_name: str,
     product: str,
-    channel: Optional[str] = None,
-    tolerance_minutes: int = 6
-) -> Optional[str]:
+    channel: str | None = None,
+    tolerance_minutes: int = 6,
+) -> str | None:
     """
     Busca el archivo ABI (ej. ABI-L2-CMIPF o ABI-L2-CTPF) más cercano a target_time.
     """
     if target_time.tzinfo is None:
-        target_time = target_time.replace(tzinfo=timezone.utc)
+        target_time = target_time.replace(tzinfo=UTC)
 
     # Revisar la hora actual y adyacentes por si target_time está cerca del minuto :00 o :59
     candidate_hours = {
-        (target_time - timedelta(minutes=tolerance_minutes)).replace(minute=0, second=0, microsecond=0),
+        (target_time - timedelta(minutes=tolerance_minutes)).replace(
+            minute=0, second=0, microsecond=0
+        ),
         target_time.replace(minute=0, second=0, microsecond=0),
-        (target_time + timedelta(minutes=tolerance_minutes)).replace(minute=0, second=0, microsecond=0),
+        (target_time + timedelta(minutes=tolerance_minutes)).replace(
+            minute=0, second=0, microsecond=0
+        ),
     }
 
     candidates = []
@@ -110,7 +112,12 @@ def find_closest_abi_file(
         for f in files:
             if not f.endswith(".nc"):
                 continue
-            if channel and f"-M6{channel}_" not in f and f"-M3{channel}_" not in f and f"-M4{channel}_" not in f:
+            if (
+                channel
+                and f"-M6{channel}_" not in f
+                and f"-M3{channel}_" not in f
+                and f"-M4{channel}_" not in f
+            ):
                 continue
             file_dt = _parse_goes_start_time(f)
             if file_dt:
@@ -127,10 +134,7 @@ def find_closest_abi_file(
 
 
 def _download_single_file(
-    fs: s3fs.S3FileSystem,
-    s3_path: str,
-    local_dir: Path,
-    overwrite: bool = False
+    fs: s3fs.S3FileSystem, s3_path: str, local_dir: Path, overwrite: bool = False
 ) -> Path:
     """Descarga un archivo de S3 a local_dir preservando el nombre original."""
     local_path = local_dir / os.path.basename(s3_path)
@@ -159,8 +163,8 @@ def download_goes_bundle(
     satellite: str = "goes19",
     glm_window_minutes: int = 5,
     max_workers: int = 8,
-    overwrite: bool = False
-) -> Dict[str, List[Path] | Optional[Path]]:
+    overwrite: bool = False,
+) -> dict[str, list[Path] | Path | None]:
     """
     Descarga en paralelo C13, CTPF y todos los archivos GLM de la ventana asociada.
     """
@@ -168,41 +172,71 @@ def download_goes_bundle(
     out_path = Path(output_dir)
     fs = get_s3_client()
 
-    logger.info(f"Buscando productos en {bucket} alrededor de {target_time.isoformat()} UTC...")
+    logger.info(
+        f"Buscando productos en {bucket} alrededor de {target_time.isoformat()} UTC..."
+    )
 
-    c13_s3 = find_closest_abi_file(fs, target_time, bucket, product="ABI-L2-CMIPF", channel="C13")
+    c13_s3 = find_closest_abi_file(
+        fs, target_time, bucket, product="ABI-L2-CMIPF", channel="C13"
+    )
     ctpf_s3 = find_closest_abi_file(fs, target_time, bucket, product="ABI-L2-CTPF")
     glm_s3_list = find_glm_files(fs, target_time, bucket, minutes=glm_window_minutes)
 
-    results: Dict[str, List[Path] | Optional[Path]] = {
+    results: dict[str, list[Path] | Path | None] = {
         "c13": None,
         "ctpf": None,
-        "glm": []
+        "glm": [],
     }
 
     tasks = []
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         if c13_s3:
-            tasks.append((
-                "c13",
-                executor.submit(_download_single_file, fs, c13_s3, Path(f"{out_path}/ABI-L2-CMIPF-C13/{target_time:%Y/%m/%d/%H}"), overwrite)
-            ))
+            tasks.append(
+                (
+                    "c13",
+                    executor.submit(
+                        _download_single_file,
+                        fs,
+                        c13_s3,
+                        Path(f"{out_path}/ABI-L2-CMIPF-C13/{target_time:%Y/%m/%d/%H}"),
+                        overwrite,
+                    ),
+                )
+            )
         else:
-            logger.warning("No se encontró archivo ABI-L2-CMIPF C13 para el timestamp dado.")
+            logger.warning(
+                "No se encontró archivo ABI-L2-CMIPF C13 para el timestamp dado."
+            )
 
         if ctpf_s3:
-            tasks.append((
-                "ctpf",
-                executor.submit(_download_single_file, fs, ctpf_s3, Path(f"{out_path}/ABI-L2-CTPF/{target_time:%Y/%m/%d/%H}"), overwrite)
-            ))
+            tasks.append(
+                (
+                    "ctpf",
+                    executor.submit(
+                        _download_single_file,
+                        fs,
+                        ctpf_s3,
+                        Path(f"{out_path}/ABI-L2-CTPF/{target_time:%Y/%m/%d/%H}"),
+                        overwrite,
+                    ),
+                )
+            )
         else:
             logger.warning("No se encontró archivo ABI-L2-CTPF para el timestamp dado.")
 
         for glm_file in glm_s3_list:
-            tasks.append((
-                "glm",
-                executor.submit(_download_single_file, fs, glm_file, Path(f"{out_path}/GLM-L2-LCFA/{target_time:%Y/%m/%d/%H}"), overwrite)
-            ))
+            tasks.append(
+                (
+                    "glm",
+                    executor.submit(
+                        _download_single_file,
+                        fs,
+                        glm_file,
+                        Path(f"{out_path}/GLM-L2-LCFA/{target_time:%Y/%m/%d/%H}"),
+                        overwrite,
+                    ),
+                )
+            )
 
         for category, future in tasks:
             downloaded_path = future.result()
@@ -219,15 +253,13 @@ def download_goes_bundle(
     return results
 
 
-#Esto para la descarga de datos en full disk
+# Esto para la descarga de datos en full disk
 if __name__ == "__main__":
     # Ejemplo de uso
-    dt_evento = datetime(2026, 11, 15, 18, 50, tzinfo=timezone.utc)
+    dt_evento = datetime(2026, 11, 15, 18, 50, tzinfo=UTC)
     archivos = download_goes_bundle(
         target_time=dt_evento,
         output_dir="../datos_goes",
         satellite="goes19",
-        glm_window_minutes=5
+        glm_window_minutes=5,
     )
-
-
