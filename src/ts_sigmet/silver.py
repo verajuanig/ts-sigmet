@@ -473,7 +473,7 @@ def validar_archivos(archivos: ArchivosGOES) -> None:
     for producto in ("c13", "ctpf"):
         fp = archivos[producto]
 
-        if fp in None:
+        if fp is None:
             faltantes.append(f"No se encontro el archivo {producto.upper()}")
         elif not fp.is_file():
             faltantes.append(str(fp))
@@ -491,7 +491,7 @@ def validar_archivos(archivos: ArchivosGOES) -> None:
 def procesar_goes(
     archivos: ArchivosGOES,
     bounds: Mapping[str, float],
-    output_dir: Path,
+    output_dir: str | Path,
 ) -> Path:
     """
     Procesa GLM, ABI C13 y ABI CTPF y guarda un único NetCDF.
@@ -502,7 +502,7 @@ def procesar_goes(
         Diccionario con las rutas de los archivos satelitales.
     bounds : Mapping[str, float]
         Límites geográficos del dominio.
-    output_dir : Path
+    output_dir : str | Path
         Directorio de salida.
 
     Returns
@@ -541,7 +541,7 @@ def procesar_goes(
         c13=c13,
         ctpf=ctpf,
         bounds=bounds,
-        output_dir=output_dir,
+        output_dir=Path(output_dir),
     )
 
     return output_file
@@ -551,14 +551,15 @@ def procesar_goes(
 
 
 """
-Para correrlo 
+# Para correrlo 
 
 output_file = procesar_goes(
     archivos=archivos,
     bounds=bounds,
-    output_dir=Path("./productos_GOES"),
+    output_dir=Path("../../datos_goes/silver/"),
 )
 
 print(f"Producto generado: {output_file}")
+
 
 """

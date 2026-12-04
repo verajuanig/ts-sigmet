@@ -267,7 +267,7 @@ if __name__ == "__main__":
     dt_evento = datetime(2026, 11, 15, 18, 50, tzinfo=UTC)
     archivos = download_goes_bundle(
         target_time=dt_evento,
-        output_dir="../datos_goes",
+        output_dir="../../datos_goes/bronze/",
         satellite="goes19",
         glm_window_minutes=5,
     )
