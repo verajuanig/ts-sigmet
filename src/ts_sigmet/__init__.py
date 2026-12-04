@@ -1,3 +1,29 @@
 # Procesamiento de los datos.
+from datetime import UTC, datetime
+from pathlib import Path
+from constantes import BOUNDS as bounds
+from goes_download import download_goes_bundle
+from silver import procesar_goes
+from gold import procesar_gold
+
+def main():    # Ejemplo de uso
+    dt_evento = datetime(2026, 11, 15, 18, 50, tzinfo=UTC)
+    archivos = download_goes_bundle(
+        target_time=dt_evento,
+        output_dir="../../datos_goes/bronze/",
+        satellite="goes19",
+        glm_window_minutes=5,
+    )
+    archivo_silver = procesar_goes(
+        archivos=archivos,
+        bounds=bounds,
+        output_dir="../../datos_goes/silver/",
+    )
+    gold = procesar_gold(
+        archivo_silver=archivo_silver
+    )
+    print(gold)
 
 
+if __name__ == "__main__":
+    main()
