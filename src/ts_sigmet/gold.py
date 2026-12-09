@@ -1,24 +1,20 @@
 # Script para procesamiento y generacion de la capa gold
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, List
+from typing import Any
 
 import cartopy.crs as ccrs
+import geopandas as gpd
 import numpy as np
 import pandas as pd
 from netCDF4 import Dataset
 from scipy.ndimage import gaussian_filter, label
-from skimage.measure import find_contours
-
-import geopandas as gdp
-
-from collections.abc import Mapping
-
-import cartopy.crs as ccrs
-
 from shapely.geometry import Point, Polygon, box
 from shapely.prepared import prep
+from skimage.measure import find_contours
+
 
 @dataclass
 class SilverScene:
@@ -116,7 +112,7 @@ def _cluster_and_get_polygons(
     """Segmenta núcleos convectivos y los transforma en polígonos cerrados."""
     thresholded = reflectivity_data >= threshold_dbz
     labeled_arr, num_features = label(thresholded)
-    polygons = []
+    polygons: list[Polygon] = []
 
     if num_features == 0:
         return polygons
@@ -365,8 +361,6 @@ def calcular_reflectividad_proxy(
 ##===========================================================================##
 
 
-
-
 def extraer_objetos_convectivos(
     scene: SilverScene,
     fed: np.ndarray,
@@ -409,9 +403,7 @@ def extraer_objetos_convectivos(
     polygons: list[Polygon] = []
     metrics: list[dict[str, Any]] = []
 
-
     for poly in raw_polys:
-
         if not isinstance(poly, Polygon) or not poly.is_valid:
             continue
 
@@ -444,9 +436,7 @@ def extraer_objetos_convectivos(
 
         inside = np.array(
             [
-                prepared_poly.contains(
-                    Point(lon_vec[col], lat_vec[row])
-                )
+                prepared_poly.contains(Point(lon_vec[col], lat_vec[row]))
                 for row, col in zip(rows, cols, strict=True)
             ],
             dtype=bool,
@@ -475,40 +465,24 @@ def extraer_objetos_convectivos(
         y_proj = points_proj[:, 1]
 
         # Índices del píxel C13 más cercano.
-        ix_c13 = np.abs(
-            scene.x[None, :] - x_proj[:, None]
-        ).argmin(axis=1)
+        ix_c13 = np.abs(scene.x[None, :] - x_proj[:, None]).argmin(axis=1)
 
-        iy_c13 = np.abs(
-            scene.y[None, :] - y_proj[:, None]
-        ).argmin(axis=1)
+        iy_c13 = np.abs(scene.y[None, :] - y_proj[:, None]).argmin(axis=1)
 
         # Índices del píxel CTPF más cercano.
-        ix_ctp = np.abs(
-            scene.x_ctp[None, :] - x_proj[:, None]
-        ).argmin(axis=1)
+        ix_ctp = np.abs(scene.x_ctp[None, :] - x_proj[:, None]).argmin(axis=1)
 
-        iy_ctp = np.abs(
-            scene.y_ctp[None, :] - y_proj[:, None]
-        ).argmin(axis=1)
+        iy_ctp = np.abs(scene.y_ctp[None, :] - y_proj[:, None]).argmin(axis=1)
 
         # Temperatura de brillo C13 en Celsius.
-        ctt_values = np.ma.asarray(
-            scene.ir_data[iy_c13, ix_c13]
-        ).compressed()
+        ctt_values = np.ma.asarray(scene.ir_data[iy_c13, ix_c13]).compressed()
 
         ctt_values = ctt_values[np.isfinite(ctt_values)]
 
-        min_ctt = (
-            float(ctt_values.min())
-            if ctt_values.size
-            else np.nan
-        )
+        min_ctt = float(ctt_values.min()) if ctt_values.size else np.nan
 
         # Presión CTPF convertida a hPa.
-        pressure_values = np.ma.asarray(
-            scene.ctp_data[iy_ctp, ix_ctp]
-        ).compressed()
+        pressure_values = np.ma.asarray(scene.ctp_data[iy_ctp, ix_ctp]).compressed()
 
         pressure_values = pressure_values[
             np.isfinite(pressure_values) & (pressure_values > 0)
@@ -549,8 +523,7 @@ def extraer_objetos_convectivos(
                 "Peligros": morphology["peligros"],
                 "Impacto": morphology["impacto"],
                 "Aspect_Ratio": (
-                    properties["major_axis_km"]
-                    / max(properties["minor_axis_km"], 1.0)
+                    properties["major_axis_km"] / max(properties["minor_axis_km"], 1.0)
                 ),
                 "EjeMayor_km": properties["major_axis_km"],
                 "EjeMenor_km": properties["minor_axis_km"],
@@ -588,23 +561,52 @@ def extraer_objetos_convectivos(
 
     metrics_df = pd.DataFrame(metrics, columns=columns)
 
-    output_dir = "../../datos_goes/gold/"
-    Path(output_dir).mkdir(parents=True, exist_ok=True)
-    #output_file = f"{output_dir}/sigmet_{scene.timestamp:%Y%m%d%H%M}.parquet"
-
-    #gdf = gdp.GeoDataFrame(
-    #    metrics_df,
-    #    geometry = "geometry",
-    #    crs="EPSG:4326"
-    #)
-
-    #gdf.to_parquet(output_file, index=False)
-    output_file = f"{output_dir}/sigmet_{scene.timestamp:%Y%m%d%H%M}.csv"
-    metrics_df.to_csv(output_file, index=False)
+    guardar_gold(
+        metrics=metrics,
+        scene=scene,
+        output_dir=Path("../../datos_goes/gold/"),
+        algorithm_version="v1",
+    )
+    # output_file = f"{output_dir}/sigmet_{scene.timestamp:%Y%m%d%H%M}.csv"
+    # metrics_df.to_csv(output_file, index=False)
 
     return polygons, metrics_df
 
+
 ##===========================================================================##
+
+
+def guardar_gold(
+    metrics: pd.DataFrame,
+    scene: SilverScene,
+    output_dir: Path,
+    algorithm_version: str,
+) -> None:
+    """Guarda los objetos convectivos como GeoParquet."""
+
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    metrics_df = metrics.copy()
+
+    metrics_df["satellite"] = scene.sat_label
+    metrics_df["reference_time"] = scene.timestamp
+    metrics_df["algorithm_version"] = algorithm_version
+
+    gdf = gpd.GeoDataFrame(
+        metrics_df,
+        geometry="geometry",
+        crs="EPSG:4326",
+    )
+
+    output_file = (
+        output_dir / f"sigmet_{scene.timestamp:%Y%m%d%H%M}_{algorithm_version}.parquet"
+    )
+
+    gdf.to_parquet(output_file, index=False)
+
+
+##===========================================================================##
+
 
 def procesar_gold(
     archivo_silver: Path,
@@ -620,13 +622,11 @@ def procesar_gold(
 
     scene = leer_producto_silver(archivo_silver)
 
-    fed, reflectivity, lon_mesh, lat_mesh = (
-        calcular_reflectividad_proxy(
-            scene=scene,
-            res_deg=res_deg,
-            sigma=sigma,
-            fed_threshold=fed_threshold,
-        )
+    fed, reflectivity, lon_mesh, lat_mesh = calcular_reflectividad_proxy(
+        scene=scene,
+        res_deg=res_deg,
+        sigma=sigma,
+        fed_threshold=fed_threshold,
     )
 
     polygons, metrics_df = extraer_objetos_convectivos(
