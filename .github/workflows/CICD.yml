@@ -52,7 +52,3 @@ jobs:
           path: dist/
 
 
-
-[[tool.mypy.overrides]]
-module = ["cartopy.*"]
-ignore_missing_imports = true
