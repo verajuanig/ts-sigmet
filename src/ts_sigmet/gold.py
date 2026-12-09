@@ -3,7 +3,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import cartopy.crs as ccrs
 import geopandas as gpd
@@ -156,11 +156,13 @@ def _compute_sigmet_convex_hull_properties(
     if not hull_simplified.is_valid or hull_simplified.geom_type != "Polygon":
         hull_simplified = hull
 
+    hull_simplified = cast(Polygon, hull_simplified)
+
     centroid_lat = hull_simplified.centroid.y
     km_per_deg_lat = 111.32
     km_per_deg_lon = 111.32 * np.cos(np.radians(centroid_lat))
 
-    min_rect = hull_simplified.minimum_rotated_rectangle
+    min_rect = cast(Polygon, hull_simplified.minimum_rotated_rectangle)
     rect_coords = list(min_rect.exterior.coords)[:-1]
 
     lados_km = []
@@ -562,7 +564,7 @@ def extraer_objetos_convectivos(
     metrics_df = pd.DataFrame(metrics, columns=columns)
 
     guardar_gold(
-        metrics=metrics,
+        metrics=metrics_df,
         scene=scene,
         output_dir=Path("../../datos_goes/gold/"),
         algorithm_version="v1",
