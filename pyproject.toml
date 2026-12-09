@@ -13,6 +13,8 @@ dependencies = [
     "pandas>=3.1.1",
     "pillow>=13.0.0",
     "pyarrow!=25.0.1",
+    "python-dotenv>=1.2.4",
+    "redshift-connector>=2.2.0",
     "s3fs>=2026.9.0",
     "scikit-image>=0.26.0",
     "scipy>=1.17.1",
@@ -28,8 +30,12 @@ build-backend = "uv_build"
 [dependency-groups]
 dev = [
     "mypy>=2.4.1",
+    "pandas-stubs>=3.1.2.261202",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    "scipy-stubs>=1.17.1.5",
+    "types-geopandas>=1.2.0.20261204",
+    "types-shapely>=2.2.0.20261204",
 ]
 
 [[tool.mypy.overraides]]
