@@ -1,10 +1,11 @@
 # Procesamiento de los datos.
 from datetime import UTC, datetime
-from pathlib import Path
-from constantes import BOUNDS as bounds
-from goes_download import download_goes_bundle
-from silver import procesar_goes
-from gold import procesar_gold
+
+from ts_sigmet.constantes import BOUNDS as bounds
+from ts_sigmet.goes_download import download_goes_bundle
+from ts_sigmet.gold import procesar_gold
+from ts_sigmet.silver import procesar_goes
+
 
 def main():    # Ejemplo de uso
     dt_evento = datetime(2026, 11, 15, 18, 50, tzinfo=UTC)
