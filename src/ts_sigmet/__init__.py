@@ -7,7 +7,7 @@ from ts_sigmet.gold import procesar_gold
 from ts_sigmet.silver import procesar_goes
 
 
-def main():    # Ejemplo de uso
+def main(dt_evento: datetime):  # Ejemplo de uso
     dt_evento = datetime(2026, 11, 15, 18, 50, tzinfo=UTC)
     archivos = download_goes_bundle(
         target_time=dt_evento,
@@ -20,11 +20,10 @@ def main():    # Ejemplo de uso
         bounds=bounds,
         output_dir="../../datos_goes/silver/",
     )
-    gold = procesar_gold(
-        archivo_silver=archivo_silver
-    )
+    gold = procesar_gold(archivo_silver=archivo_silver)
     print(gold)
 
 
 if __name__ == "__main__":
-    main()
+    dt_event = datetime(2026, 11, 1, 0, 0, tzinfo=UTC)
+    main(dt_event)
