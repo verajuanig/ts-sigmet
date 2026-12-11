@@ -163,7 +163,7 @@ def _download_single_file(
 ) -> Path:
     """Descarga un archivo de S3 a local_dir preservando el nombre original."""
     local_path = local_dir / os.path.basename(s3_path)
-    if local_path.exists() and not overwrite:
+    if local_path.is_file() and local_path.stat().st_size > 0 and not overwrite:
         logger.debug(f"Ya existe localmente (omitido): {local_path.name}")
         return local_path
 
@@ -240,45 +240,42 @@ def download_goes_bundle(
     ctpf_s3 = find_closest_abi_file(fs, target_time, bucket, product="ABI-L2-CTPF")
     glm_s3_list = find_glm_files(fs, target_time, bucket, minutes=glm_window_minutes)
 
-    glm_paths: list[Path] = []
-    c13_path: Path | None = None
-    ctpf_path: Path | None = None
+    if c13_s3 is None:
+        raise FileNotFoundError("No se encontro el archivo ABI-L2-CMIPF C13")
+
+    if ctpf_s3 is None:
+        raise FileNotFoundError("No se encontro el archivo ABI-L2-CTPF")
+
+    if not glm_s3_list:
+        raise FileNotFoundError("No se encontraron archivos GLM")
 
     tasks = []
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        if c13_s3:
-            tasks.append(
-                (
-                    "c13",
-                    executor.submit(
-                        _download_single_file,
-                        fs,
-                        c13_s3,
-                        Path(f"{out_path}/ABI-L2-CMIPF-C13/{target_time:%Y/%m/%d/%H}"),
-                        overwrite,
-                    ),
-                )
+        tasks.append(
+            (
+                "c13",
+                executor.submit(
+                    _download_single_file,
+                    fs,
+                    c13_s3,
+                    Path(f"{out_path}/ABI-L2-CMIPF-C13/{target_time:%Y/%m/%d/%H}"),
+                    overwrite,
+                ),
             )
-        else:
-            logger.warning(
-                "No se encontró archivo ABI-L2-CMIPF C13 para el timestamp dado."
-            )
+        )
 
-        if ctpf_s3:
-            tasks.append(
-                (
-                    "ctpf",
-                    executor.submit(
-                        _download_single_file,
-                        fs,
-                        ctpf_s3,
-                        Path(f"{out_path}/ABI-L2-CTPF/{target_time:%Y/%m/%d/%H}"),
-                        overwrite,
-                    ),
-                )
+        tasks.append(
+            (
+                "ctpf",
+                executor.submit(
+                    _download_single_file,
+                    fs,
+                    ctpf_s3,
+                    Path(f"{out_path}/ABI-L2-CTPF/{target_time:%Y/%m/%d/%H}"),
+                    overwrite,
+                ),
             )
-        else:
-            logger.warning("No se encontró archivo ABI-L2-CTPF para el timestamp dado.")
+        )
 
         for glm_file in glm_s3_list:
             tasks.append(
@@ -294,25 +291,21 @@ def download_goes_bundle(
                 )
             )
 
+        downloaded: dict[str, Path] = {}
+        glm_paths: list[Path] = []
+
         for category, future in tasks:
             downloaded_path = future.result()
             if category == "glm":
                 glm_paths.append(downloaded_path)
-            elif category == "c13":
-                c13_path = downloaded_path
-            elif category == "ctpf":
-                ctpf_path = downloaded_path
-
-        if c13_path is None or ctpf_path is None:
-            raise ValueError("Falta descargar c13 o ctpf")
+            else:
+                downloaded[category] = downloaded_path
 
     results: GOESBundle = {
-        "glm": glm_paths,
-        "c13": c13_path,
-        "ctpf": ctpf_path,
+        "glm": sorted(glm_paths),
+        "c13": downloaded["c13"],
+        "ctpf": downloaded["ctpf"],
     }
-
-    results["glm"].sort()
 
     validar_archivos(results)
 
