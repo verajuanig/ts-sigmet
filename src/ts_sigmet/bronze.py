@@ -11,8 +11,8 @@ import s3fs
 
 class GOESBundle(TypedDict):
     glm: list[Path]
-    c13: Path 
-    ctpf: Path 
+    c13: Path
+    ctpf: Path
 
 
 Category = Literal["glm", "c13", "ctpf"]
@@ -34,9 +34,11 @@ START_TIME_REGEX = re.compile(r"_s(\d{4})(\d{3})(\d{2})(\d{2})(\d{2})")
 
 ##===========================================================================##
 
+
 def get_s3_client() -> s3fs.S3FileSystem:
     """Inicializa un cliente S3 anónimo para los buckets públicos de NOAA."""
     return s3fs.S3FileSystem(anon=True)
+
 
 ##===========================================================================##
 
@@ -52,7 +54,9 @@ def _parse_goes_start_time(filepath: str) -> datetime | None:
     )
     return dt
 
+
 ##===========================================================================##
+
 
 def find_glm_files(
     fs: s3fs.S3FileSystem, start_time: datetime, bucket_name: str, minutes: int = 5
@@ -89,6 +93,7 @@ def find_glm_files(
                 matched_files.append(f)
 
     return sorted(matched_files)
+
 
 ##===========================================================================##
 
@@ -149,6 +154,7 @@ def find_closest_abi_file(
     candidates.sort(key=lambda x: x[0])
     return candidates[0][1]
 
+
 ##===========================================================================##
 
 
@@ -174,6 +180,7 @@ def _download_single_file(
         raise RuntimeError(f"Error descargando {s3_path}: {e}") from e
 
     return local_path
+
 
 ##===========================================================================##
 
@@ -203,6 +210,7 @@ def validar_archivos(archivos: GOESBundle) -> None:
             "No se puede generar el producto Silver. "
             "Faltan archivos requeridos:\n- " + "\n- ".join(faltantes)
         )
+
 
 ##===========================================================================##
 
@@ -235,7 +243,6 @@ def download_goes_bundle(
     glm_paths: list[Path] = []
     c13_path: Path | None = None
     ctpf_path: Path | None = None
-
 
     tasks = []
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
@@ -315,6 +322,7 @@ def download_goes_bundle(
     )
 
     return results
+
 
 ##===========================================================================##
 
