@@ -4,15 +4,18 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import TypedDict
+from typing import Literal, TypedDict
 
 import s3fs
 
 
 class GOESBundle(TypedDict):
     glm: list[Path]
-    c13: Path | None
-    ctpf: Path | None
+    c13: Path 
+    ctpf: Path 
+
+
+Category = Literal["glm", "c13", "ctpf"]
 
 
 logging.basicConfig(
@@ -29,10 +32,13 @@ GOES_BUCKETS = {
 # Regex para extraer el timestamp de inicio (sYYYYJJJHHMMSSs) del nombre de archivo GOES
 START_TIME_REGEX = re.compile(r"_s(\d{4})(\d{3})(\d{2})(\d{2})(\d{2})")
 
+##===========================================================================##
 
 def get_s3_client() -> s3fs.S3FileSystem:
     """Inicializa un cliente S3 anónimo para los buckets públicos de NOAA."""
     return s3fs.S3FileSystem(anon=True)
+
+##===========================================================================##
 
 
 def _parse_goes_start_time(filepath: str) -> datetime | None:
@@ -46,6 +52,7 @@ def _parse_goes_start_time(filepath: str) -> datetime | None:
     )
     return dt
 
+##===========================================================================##
 
 def find_glm_files(
     fs: s3fs.S3FileSystem, start_time: datetime, bucket_name: str, minutes: int = 5
@@ -82,6 +89,8 @@ def find_glm_files(
                 matched_files.append(f)
 
     return sorted(matched_files)
+
+##===========================================================================##
 
 
 def find_closest_abi_file(
@@ -140,6 +149,8 @@ def find_closest_abi_file(
     candidates.sort(key=lambda x: x[0])
     return candidates[0][1]
 
+##===========================================================================##
+
 
 def _download_single_file(
     fs: s3fs.S3FileSystem, s3_path: str, local_dir: Path, overwrite: bool = False
@@ -163,6 +174,37 @@ def _download_single_file(
         raise RuntimeError(f"Error descargando {s3_path}: {e}") from e
 
     return local_path
+
+##===========================================================================##
+
+
+def validar_archivos(archivos: GOESBundle) -> None:
+    """Verifica que estén disponibles todos los archivos requeridos."""
+
+    faltantes = []
+
+    if not archivos["glm"]:
+        faltantes.append("No se encontraron archivos GLM")
+
+    for fp in archivos["glm"]:
+        if not fp.is_file():
+            faltantes.append(str(fp))
+
+    for producto in ("c13", "ctpf"):
+        fp = archivos[producto]
+
+        if fp is None:
+            faltantes.append(f"No se encontro el archivo {producto.upper()}")
+        elif not fp.is_file():
+            faltantes.append(str(fp))
+
+    if faltantes:
+        raise FileNotFoundError(
+            "No se puede generar el producto Silver. "
+            "Faltan archivos requeridos:\n- " + "\n- ".join(faltantes)
+        )
+
+##===========================================================================##
 
 
 def download_goes_bundle(
@@ -190,11 +232,10 @@ def download_goes_bundle(
     ctpf_s3 = find_closest_abi_file(fs, target_time, bucket, product="ABI-L2-CTPF")
     glm_s3_list = find_glm_files(fs, target_time, bucket, minutes=glm_window_minutes)
 
-    results: GOESBundle = {
-        "c13": None,
-        "ctpf": None,
-        "glm": [],
-    }
+    glm_paths: list[Path] = []
+    c13_path: Path | None = None
+    ctpf_path: Path | None = None
+
 
     tasks = []
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
@@ -249,18 +290,36 @@ def download_goes_bundle(
         for category, future in tasks:
             downloaded_path = future.result()
             if category == "glm":
-                results["glm"].append(downloaded_path)
-            else:
-                results[category] = downloaded_path
+                glm_paths.append(downloaded_path)
+            elif category == "c13":
+                c13_path = downloaded_path
+            elif category == "ctpf":
+                ctpf_path = downloaded_path
+
+        if c13_path is None or ctpf_path is None:
+            raise ValueError("Falta descargar c13 o ctpf")
+
+    results: GOESBundle = {
+        "glm": glm_paths,
+        "c13": c13_path,
+        "ctpf": ctpf_path,
+    }
 
     results["glm"].sort()
+
+    validar_archivos(results)
+
     logger.info(
         f"Descarga finalizada -> C13: {bool(results['c13'])}, "
         f"CTPF: {bool(results['ctpf'])}, GLM: {len(results['glm'])} archivos."
     )
+
     return results
 
+##===========================================================================##
 
+"""
+Ejemplo
 # Esto para la descarga de datos en full disk
 if __name__ == "__main__":
     # Ejemplo de uso
@@ -271,3 +330,5 @@ if __name__ == "__main__":
         satellite="goes19",
         glm_window_minutes=5,
     )
+
+"""

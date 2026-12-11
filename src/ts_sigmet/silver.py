@@ -4,17 +4,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import TypedDict
 
 import cartopy.crs as ccrs
 import numpy as np
 from netCDF4 import Dataset
 
-
-class ArchivosGOES(TypedDict):
-    glm: list[Path]
-    c13: Path
-    ctpf: Path
+from ts_sigmet.bronze import GOESBundle, validar_archivos
 
 
 @dataclass
@@ -455,41 +450,12 @@ def guardar_producto_goes(
     return output_file
 
 
-##===========================================================================##
-
-
-def validar_archivos(archivos: ArchivosGOES) -> None:
-    """Verifica que estén disponibles todos los archivos requeridos."""
-
-    faltantes = []
-
-    if not archivos["glm"]:
-        faltantes.append("No se encontraron archivos GLM")
-
-    for fp in archivos["glm"]:
-        if not fp.is_file():
-            faltantes.append(str(fp))
-
-    for producto in ("c13", "ctpf"):
-        fp = archivos[producto]
-
-        if fp is None:
-            faltantes.append(f"No se encontro el archivo {producto.upper()}")
-        elif not fp.is_file():
-            faltantes.append(str(fp))
-
-    if faltantes:
-        raise FileNotFoundError(
-            "No se puede generar el producto Silver. "
-            "Faltan archivos requeridos:\n- " + "\n- ".join(faltantes)
-        )
-
 
 ##===========================================================================##
 
 
 def procesar_goes(
-    archivos: ArchivosGOES,
+    archivos: GOESBundle,
     bounds: Mapping[str, float],
     output_dir: str | Path,
 ) -> Path:
