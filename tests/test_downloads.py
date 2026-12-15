@@ -58,12 +58,12 @@ archivos = {
 }
 
 
-def test_descarga_abi(archivos: dict) -> None:
+def test_descarga_abi() -> None:
     assert "c13" in archivos, "no se descargaron datos de temperatura de brillo"
     assert "ctpf" in archivos, "no se descargaron datos de cloud top pressure"
 
 
-def test_cant_glm(archivos: dict) -> None:
+def test_cant_glm() -> None:
     cantidad = len(archivos["glm"])
     assert cantidad == 15, (
         f"Se esperaban 15 archivos de GLM (5 minutos), pero hay {cantidad}."
