@@ -1,5 +1,5 @@
 # Procesamiento de los datos.
-from datetime import UTC, datetime
+from datetime import datetime
 
 from ts_sigmet.bronze import download_goes_bundle
 from ts_sigmet.constantes import BOUNDS as bounds
