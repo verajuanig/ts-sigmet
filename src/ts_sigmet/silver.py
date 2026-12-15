@@ -253,7 +253,11 @@ def leer_abi(
         raw_units = getattr(nc.variables[variable], "units", "")
 
         # Filtrado DQF = 0
-        good = (np.ma.filled(dqf, -1) == 0) & ~np.ma.getmaskarray(raw)
+        good = (
+            (dqf == 0) 
+            & ~np.ma.getmaskarray(dqf)
+            & ~np.ma.getmaskarray(raw)
+        ) 
 
         data = np.ma.masked_where(~good, values)
 

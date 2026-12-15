@@ -23,6 +23,12 @@ def main(dt_evento: datetime):  # Ejemplo de uso
     print(gold)
 
 
+"""
+Podria ejecutarse de la siguiente manera
+para un tiempo en especifico
+
 if __name__ == "__main__":
-    dt_event = datetime(2026, 11, 1, 0, 0, tzinfo=UTC)
+    dt_event = datetime(2026, 11, 15, 1, 0, tzinfo=UTC)
     main(dt_event)
+
+"""
