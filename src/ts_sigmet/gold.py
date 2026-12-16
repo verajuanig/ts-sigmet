@@ -15,6 +15,17 @@ from shapely.geometry import Point, Polygon, box
 from shapely.prepared import prep
 from skimage.measure import find_contours
 
+from ts_sigmet.constantes import (
+    ALGORITHM_VERSION,
+    GOLD_DBZ_THRESHOLD,
+    GOLD_FED_THRESHOLD,
+    GOLD_GAUSSIAN_SIGMA,
+    GOLD_MIN_AREA_KM2,
+    GOLD_RESOLUTION_DEG,
+    GOLD_SIMPLIFY_DEG,
+    OUTPUT_GOLD,
+)
+
 
 @dataclass
 class SilverScene:
@@ -148,7 +159,7 @@ def _cluster_and_get_polygons(
 
 
 def _compute_sigmet_convex_hull_properties(
-    poly: Polygon, simplify_deg: float = 0.08
+    poly: Polygon, simplify_deg: float = GOLD_SIMPLIFY_DEG
 ) -> dict[str, Any]:
     """Calcula la envolvente convexa simplificada y dimensiones físicas en km."""
     hull = poly.convex_hull
@@ -319,9 +330,9 @@ def leer_producto_silver(archivo: Path) -> SilverScene:
 
 def calcular_reflectividad_proxy(
     scene: SilverScene,
-    res_deg: float = 0.05,
-    sigma: float = 1.5,
-    fed_threshold: float = 0.02,
+    res_deg: float = GOLD_RESOLUTION_DEG,
+    sigma: float = GOLD_GAUSSIAN_SIGMA,
+    fed_threshold: float = GOLD_FED_THRESHOLD,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
 
     bounds = scene.bounds
@@ -370,9 +381,9 @@ def extraer_objetos_convectivos(
     lon_mesh: np.ndarray,
     lat_mesh: np.ndarray,
     plot_bounds: Mapping[str, float] | None = None,
-    dbz_threshold: float = 25.0,
-    min_area_sigmet: float = 500.0,
-    simplify_deg: float = 0.08,
+    dbz_threshold: float = GOLD_DBZ_THRESHOLD,
+    min_area_sigmet: float = GOLD_MIN_AREA_KM2,
+    simplify_deg: float = GOLD_SIMPLIFY_DEG,
 ) -> tuple[list[Polygon], pd.DataFrame]:
     """Extrae objetos convectivos y calcula sus métricas."""
 
@@ -566,8 +577,8 @@ def extraer_objetos_convectivos(
     guardar_gold(
         metrics=metrics_df,
         scene=scene,
-        output_dir=Path("../../datos_goes/gold/"),
-        algorithm_version="v1",
+        output_dir=Path(OUTPUT_GOLD),
+        algorithm_version=ALGORITHM_VERSION,
     )
     # output_file = f"{output_dir}/sigmet_{scene.timestamp:%Y%m%d%H%M}.csv"
     # metrics_df.to_csv(output_file, index=False)
@@ -613,12 +624,12 @@ def guardar_gold(
 def procesar_gold(
     archivo_silver: Path,
     plot_bounds: Mapping[str, float] | None = None,
-    res_deg: float = 0.05,
-    sigma: float = 1.5,
-    fed_threshold: float = 0.02,
-    dbz_threshold: float = 25.0,
-    min_area_sigmet: float = 500.0,
-    simplify_deg: float = 0.08,
+    res_deg: float = GOLD_RESOLUTION_DEG,
+    sigma: float = GOLD_GAUSSIAN_SIGMA,
+    fed_threshold: float = GOLD_FED_THRESHOLD,
+    dbz_threshold: float = GOLD_DBZ_THRESHOLD,
+    min_area_sigmet: float = GOLD_MIN_AREA_KM2,
+    simplify_deg: float = GOLD_SIMPLIFY_DEG,
 ) -> GoldProduct:
     """Genera el producto Gold a partir de una escena Silver."""
 

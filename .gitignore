@@ -1,6 +1,12 @@
 __pycache__/
+.mypy_cache
+.pytest_cache
+.ruff_cache
 
+**/.DS_Store
 
+.vscode/
+venv/
 .venv/
 .env
 **/.env

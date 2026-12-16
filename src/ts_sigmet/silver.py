@@ -10,6 +10,7 @@ import numpy as np
 from netCDF4 import Dataset
 
 from ts_sigmet.bronze import GOESBundle, validar_archivos
+from ts_sigmet.constantes import OUTPUT_SILVER
 
 
 @dataclass
@@ -456,7 +457,7 @@ def guardar_producto_goes(
 def procesar_goes(
     archivos: GOESBundle,
     bounds: Mapping[str, float],
-    output_dir: str | Path,
+    output_dir: str | Path = OUTPUT_SILVER,
 ) -> Path:
     """
     Procesa GLM, ABI C13 y ABI CTPF y guarda un único NetCDF.

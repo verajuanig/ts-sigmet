@@ -8,6 +8,8 @@ from typing import Literal, TypedDict
 
 import s3fs
 
+from ts_sigmet.constantes import BRONZE_ABI_TOLERANCE, BRONZE_GLM_ACUM, OUTPUT_BRONZE
+
 
 class GOESBundle(TypedDict):
     glm: list[Path]
@@ -59,7 +61,10 @@ def _parse_goes_start_time(filepath: str) -> datetime | None:
 
 
 def find_glm_files(
-    fs: s3fs.S3FileSystem, start_time: datetime, bucket_name: str, minutes: int = 5
+    fs: s3fs.S3FileSystem,
+    start_time: datetime,
+    bucket_name: str,
+    minutes: int = BRONZE_GLM_ACUM,
 ) -> list[str]:
     """
     Lista los archivos GLM-L2-LCFA en [start_time, start_time + minutes)
@@ -104,7 +109,7 @@ def find_closest_abi_file(
     bucket_name: str,
     product: str,
     channel: str | None = None,
-    tolerance_minutes: int = 6,
+    tolerance_minutes: int = BRONZE_ABI_TOLERANCE,
 ) -> str | None:
     """
     Busca el archivo ABI (ej. ABI-L2-CMIPF o ABI-L2-CTPF) más cercano a target_time.
@@ -217,9 +222,9 @@ def validar_archivos(archivos: GOESBundle) -> None:
 
 def download_goes_bundle(
     target_time: datetime,
-    output_dir: str | Path,
+    output_dir: str | Path = OUTPUT_BRONZE,
     satellite: str = "goes19",
-    glm_window_minutes: int = 5,
+    glm_window_minutes: int = BRONZE_GLM_ACUM,
     max_workers: int = 8,
     overwrite: bool = False,
 ) -> GOESBundle:

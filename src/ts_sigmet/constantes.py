@@ -2,6 +2,9 @@
 Constantes del proyecto.
 """
 
+import os
+from pathlib import Path
+
 # Nivel de severidad
 NIVEL = {
     "Nivel 1": "Leve. 20-30 dBZ",
@@ -19,16 +22,22 @@ BOUNDS = {
     "data_lon_max": -37.5,
 }
 
-# Constantes de datos de GOES
-GLM_ACUM = 5
-ABI_TOLERANCE = 6
+DATA_DIR = Path(os.environ["GOES_DATA_DIR"])
 
-# Constantes de clasificacion de poligonos
-dBZ = 25.0
-MIN_AREA = 100.0
+# Constantes para la capa BRONZE
+BRONZE_GLM_ACUM = 5
+BRONZE_ABI_TOLERANCE = 6
+OUTPUT_BRONZE = DATA_DIR / "bronze"
 
+# Constantes para la capa SILVER
+OUTPUT_SILVER = DATA_DIR / "silver"
 
-# Guardado de datos
-OUTPUT_BRONZE = ""
-OUTPUT_SILVER = ""
-OUTPUT_GOLD = ""
+# Constantes para la capa GOLD
+GOLD_RESOLUTION_DEG = 0.05
+GOLD_GAUSSIAN_SIGMA = 1.5
+GOLD_FED_THRESHOLD = 0.02
+GOLD_DBZ_THRESHOLD = 25.0
+GOLD_MIN_AREA_KM2 = 500.0
+GOLD_SIMPLIFY_DEG = 0.08
+ALGORITHM_VERSION = "v1"
+OUTPUT_GOLD = DATA_DIR / "gold"
