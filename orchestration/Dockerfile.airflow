@@ -1,0 +1,12 @@
+
+# --------------------------------------------------
+# 1. Imagen oficial de Airflow 3
+# --------------------------------------------------
+FROM apache/airflow:3.4.0-python3.11
+
+USER airflow
+
+RUN pip install --no-cache-dir \
+    "apache-airflow==${AIRFLOW_VERSION}" \
+    "apache-airflow-providers-docker==4.6.1" \
+    --constraint "${HOME}/constraints.txt"
