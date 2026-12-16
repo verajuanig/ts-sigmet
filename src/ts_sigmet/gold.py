@@ -60,6 +60,7 @@ class GoldProduct:
 
     polygons: list[Any]
     metrics: pd.DataFrame
+    output_path: Path
 
 
 ##===========================================================================##
@@ -574,12 +575,6 @@ def extraer_objetos_convectivos(
 
     metrics_df = pd.DataFrame(metrics, columns=columns)
 
-    guardar_gold(
-        metrics=metrics_df,
-        scene=scene,
-        output_dir=Path(OUTPUT_GOLD),
-        algorithm_version=ALGORITHM_VERSION,
-    )
     # output_file = f"{output_dir}/sigmet_{scene.timestamp:%Y%m%d%H%M}.csv"
     # metrics_df.to_csv(output_file, index=False)
 
@@ -593,8 +588,8 @@ def guardar_gold(
     metrics: pd.DataFrame,
     scene: SilverScene,
     output_dir: Path,
-    algorithm_version: str,
-) -> None:
+    algorithm_version: str = ALGORITHM_VERSION,
+) -> Path:
     """Guarda los objetos convectivos como GeoParquet."""
 
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -616,6 +611,8 @@ def guardar_gold(
     )
 
     gdf.to_parquet(output_file, index=False)
+
+    return output_file
 
 
 ##===========================================================================##
@@ -654,6 +651,13 @@ def procesar_gold(
         simplify_deg=simplify_deg,
     )
 
+    output_path = guardar_gold(
+        metrics=metrics_df,
+        scene=scene,
+        output_dir=Path(OUTPUT_GOLD),
+        algorithm_version=ALGORITHM_VERSION,
+    )
+
     return GoldProduct(
         sat_label=scene.sat_label,
         timestamp=scene.timestamp,
@@ -663,4 +667,5 @@ def procesar_gold(
         lat_mesh=lat_mesh,
         polygons=polygons,
         metrics=metrics_df,
+        output_path=output_path,
     )
