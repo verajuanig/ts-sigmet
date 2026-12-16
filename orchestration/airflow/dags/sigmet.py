@@ -1,12 +1,8 @@
-
-import json
 import os
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
-from airflow.sdk import DAG, get_current_context, task
 from airflow.providers.docker.operators.docker import DockerOperator
-
+from airflow.sdk import DAG, get_current_context, task
 
 IMAGE = "ts-sigmet:latest"
 
@@ -19,9 +15,7 @@ MOUNTS = [
         "type": "bind",
     }
 ]
-PROCESSING_ENV = {
-    "GOES_DATA_DIR": DATA_DIR_CONTAINER
-}
+PROCESSING_ENV = {"GOES_DATA_DIR": DATA_DIR_CONTAINER}
 REDSHIFT_ENV = {
     key: os.environ[key]
     for key in (
@@ -164,14 +158,10 @@ with DAG(
         valor = conf.get("timestamp")
 
         if valor:
-            timestamp = datetime.fromisoformat(
-                valor.replace("Z", "+00:00")
-            )
+            timestamp = datetime.fromisoformat(valor)
 
             if timestamp.tzinfo is None:
-                raise ValueError(
-                    "El timestamp manual debe incluir zona horaria."
-                )
+                raise ValueError("El timestamp manual debe incluir zona horaria.")
 
             timestamp = timestamp.astimezone(UTC)
 
@@ -180,14 +170,8 @@ with DAG(
                 context["data_interval_start"] - timedelta(minutes=10)
             ).astimezone(UTC)
 
-        if (
-            timestamp.minute
-            or timestamp.second
-            or timestamp.microsecond
-        ):
-            raise ValueError(
-                "El timestamp debe estar alineado a una hora exacta."
-            )
+        if timestamp.minute or timestamp.second or timestamp.microsecond:
+            raise ValueError("El timestamp debe estar alineado a una hora exacta.")
 
         return timestamp.isoformat()
 
