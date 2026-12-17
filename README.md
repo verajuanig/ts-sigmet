@@ -156,7 +156,7 @@ La geometría se transfiere como WKT y se construye mediante las funciones espac
 La carga reemplaza los registros de hechos correspondientes a la escena y versión del algoritmo, permitiendo reprocesamientos sin acumular duplicados.
 
 > **Importante:** Las tablas deben existir previamente en Redshift. Podés crearlas ejecutando el siguiente script SQL:
-```markdown
+
 <details>
 <summary><b>Ver script SQL para crear las tablas en Redshift</b></summary>
 
