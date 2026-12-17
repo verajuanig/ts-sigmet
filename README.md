@@ -250,7 +250,7 @@ DISTSTYLE AUTO
 SORTKEY AUTO;
 ``` 
 
-<details>
+</details>
 
 
 ## 5. Estructura del proyecto
