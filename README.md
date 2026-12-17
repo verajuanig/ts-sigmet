@@ -58,7 +58,7 @@ Obtiene los siguientes productos de los buckets públicos de NOAA:
 | Producto | Información |
 |---|---|
 | GLM-L2-LCFA | Ubicación de flashes de rayos |
-| ABI-L2-CMIPF, canal C13 | Temperatura de brillo infrarroja |
+| ABI-L2-CMIPF, Channel 13 | Temperatura de brillo infrarroja |
 | ABI-L2-CTPF | Presión de los topes nubosos |
 
 La búsqueda selecciona el archivo C13 y CTPF temporalmente más cercano al timestamp objetivo, con una tolerancia de seis minutos. Para GLM se recuperan los archivos correspondientes a una ventana de cinco minutos.
@@ -155,8 +155,14 @@ La geometría se transfiere como WKT y se construye mediante las funciones espac
 
 La carga reemplaza los registros de hechos correspondientes a la escena y versión del algoritmo, permitiendo reprocesamientos sin acumular duplicados.
 
-**Importante:** las tablas deben existir previamente en Redshift. Se pueden generar el Redshift a partir de las siguientes lineas de codigo: 
-> -- 1. DIMENSION: MORPHOLOGY
+> **Importante:** Las tablas deben existir previamente en Redshift. Podés crearlas ejecutando el siguiente script SQL:
+```markdown
+<details>
+<summary><b>Ver script SQL para crear las tablas en Redshift</b></summary>
+
+
+```sql
+-- 1. DIMENSION: MORPHOLOGY
 CREATE TABLE IF NOT EXISTS dim_morphology (
     morphology_sk BIGINT IDENTITY(1,1),
     morphology_code VARCHAR(20) NOT NULL,
@@ -171,7 +177,7 @@ CREATE TABLE IF NOT EXISTS dim_morphology (
 DISTSTYLE AUTO
 SORTKEY AUTO;
 
-> -- 2. DIMENSION: SATELLITE
+-- 2. DIMENSION: SATELLITE
 CREATE TABLE IF NOT EXISTS dim_satellite (
     satellite_sk INTEGER IDENTITY(1,1),
     satellite_code VARCHAR(30) NOT NULL,
@@ -180,7 +186,7 @@ CREATE TABLE IF NOT EXISTS dim_satellite (
 DISTSTYLE AUTO
 SORTKEY AUTO;
 
-> -- 3. DIMENSION: TIME
+-- 3. DIMENSION: TIME
 CREATE TABLE IF NOT EXISTS dim_time (
     time_sk BIGINT IDENTITY(1,1),
     full_timestamp TIMESTAMP NOT NULL,
@@ -198,7 +204,7 @@ CREATE TABLE IF NOT EXISTS dim_time (
 DISTSTYLE AUTO
 SORTKEY AUTO;
 
-> -- 4. DIMENSION: SCENE
+-- 4. DIMENSION: SCENE
 CREATE TABLE IF NOT EXISTS dim_scene (
     scene_sk BIGINT IDENTITY(1,1),
     scene_bk VARCHAR(150) NOT NULL,
@@ -207,7 +213,7 @@ CREATE TABLE IF NOT EXISTS dim_scene (
 DISTSTYLE AUTO
 SORTKEY AUTO;
 
-> -- 5. FACT TABLE
+-- 5. FACT TABLE
 CREATE TABLE IF NOT EXISTS fact_convective_objects (
     object_sk BIGINT IDENTITY(1,1),
 
@@ -242,7 +248,6 @@ CREATE TABLE IF NOT EXISTS fact_convective_objects (
 )
 DISTSTYLE AUTO
 SORTKEY AUTO;
-
 
 ## 5. Estructura del proyecto
 
