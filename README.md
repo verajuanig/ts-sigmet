@@ -411,7 +411,7 @@ bronze → silver → gold → redshift_load
 La programación es horaria:
 
 ```python
-schedule="10 * * * *"
+schedule = "10 * * * *"
 ```
 
 Cada ejecución procesa un único timestamp. El DAG permite indicar un timestamp específico mediante `dag_run.conf`:
