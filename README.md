@@ -248,6 +248,7 @@ CREATE TABLE IF NOT EXISTS fact_convective_objects (
 )
 DISTSTYLE AUTO
 SORTKEY AUTO;
+``` 
 
 ## 5. Estructura del proyecto
 
