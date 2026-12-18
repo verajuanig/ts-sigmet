@@ -455,6 +455,9 @@ uv run pytest -v
 
 Si CI finaliza correctamente en `main`, se construye el paquete mediante `uv build` y se publica como artifact del workflow.
 
+
+## 10. Workflow
+![Resumen de flujo del producto ts-sigmet](diagrama_ts_sigmet.png)
 ---
 
 Para conocer las decisiones de diseño, los criterios de procesamiento, las limitaciones y las justificaciones técnicas, consultar [DECISION.md](DECISION.md).
