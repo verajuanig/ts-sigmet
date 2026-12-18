@@ -458,6 +458,9 @@ Si CI finaliza correctamente en `main`, se construye el paquete mediante `uv bui
 
 ## 10. Workflow
 ![Resumen de flujo del producto ts-sigmet](diagrama_ts_sigmet.png)
+
+## 11. Link al video de presentación 
+https://drive.google.com/file/d/1xSmr5t-5qyysRGFmG3QD2i-k5Yhsr8Hg/view?usp=sharing 
 ---
 
 Para conocer las decisiones de diseño, los criterios de procesamiento, las limitaciones y las justificaciones técnicas, consultar [DECISION.md](DECISION.md).
