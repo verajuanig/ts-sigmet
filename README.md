@@ -499,6 +499,12 @@ uv run pytest -v
 
 Las pruebas permiten detectar regresiones en los cálculos y transformaciones de la capa Gold ante modificaciones futuras del código.
 
+
+## 11. Workflow
+![Resumen de flujo del producto ts-sigmet](diagrama_ts_sigmet.png)
+
+## 12. Link al video de presentación 
+https://drive.google.com/file/d/1xSmr5t-5qyysRGFmG3QD2i-k5Yhsr8Hg/view?usp=sharing 
 ---
 
 Para conocer las decisiones de diseño, los criterios de procesamiento, las limitaciones y las justificaciones técnicas, consultar [DECISION.md](DECISION.md).
