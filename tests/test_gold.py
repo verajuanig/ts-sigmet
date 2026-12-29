@@ -3,28 +3,31 @@
 Incluye tests unitarios de funciones específicas y tests de
 integración utilizando un producto Silver de referencia.
 """
-import numpy as np
+
 import os
 from pathlib import Path
+
+import numpy as np
 import pytest
 from shapely.geometry import Polygon
 
-
 os.environ.setdefault("GOES_DATA_DIR", "/tmp/goes_test")
 
-from ts_sigmet.gold import (calcular_reflectividad_proxy,
-                            _classify_convective_morphology,
-                            _compute_sigmet_convex_hull_properties,
-                            extraer_objetos_convectivos,
-                            leer_producto_silver, 
-                            SilverScene
+from ts_sigmet.gold import (
+    SilverScene,
+    _classify_convective_morphology,
+    _compute_sigmet_convex_hull_properties,
+    calcular_reflectividad_proxy,
+    extraer_objetos_convectivos,
+    leer_producto_silver,
 )
 
 ##=================================================##
 
-# Test sobre la clasificacion de la conveccion. 
-# Estos valores son ficticios, pero en funcion de los mismos 
+# Test sobre la clasificacion de la conveccion.
+# Estos valores son ficticios, pero en funcion de los mismos
 # sabemos que resultado esperar.
+
 
 def test_classify_convective_morphology():
     # Quasi-Linear convective system: QLCS
@@ -66,16 +69,19 @@ def test_classify_convective_morphology():
 
 ##=================================================##
 
-# Test de calculos de area. 
+# Test de calculos de area.
 # Armamos un poligono sobre el Ecuador con area conocida.
 
+
 def test_compute_convex_hull_properties():
-    polygon = Polygon([
-        (0.0, 0.0),
-        (0.1, 0.0),
-        (0.1, 0.05),
-        (0.0, 0.05),
-    ])
+    polygon = Polygon(
+        [
+            (0.0, 0.0),
+            (0.1, 0.0),
+            (0.1, 0.05),
+            (0.0, 0.05),
+        ]
+    )
 
     result = _compute_sigmet_convex_hull_properties(
         polygon,
@@ -87,25 +93,30 @@ def test_compute_convex_hull_properties():
     assert result["minor_axis_km"] == pytest.approx(5.6, abs=0.5)
     assert result["area_hull_km2"] == pytest.approx(61.9, abs=0.5)
 
+
 ##=================================================##
 
 # Tests realizados con un archivo silver de ejemplo.
 SILVER_FILE = Path(__file__).parent / "producto_GOES_202612170500.nc"
 
-#Leemos una sola vez el archivo y lo compartimos entre los tests.
+
+# Leemos una sola vez el archivo y lo compartimos entre los tests.
 @pytest.fixture(scope="module")
 def scene():
     return leer_producto_silver(SILVER_FILE)
+
 
 # Tambien vamos a compartir algunas matrices
 @pytest.fixture(scope="module")
 def proxy(scene):
     return calcular_reflectividad_proxy(scene)
 
+
 ##=================================================##
 
-# Test lectura de archivo silver. 
+# Test lectura de archivo silver.
 # Chequeamos metadatos y num de dimensiones.
+
 
 def test_read_silver_scene(scene):
 
@@ -117,17 +128,19 @@ def test_read_silver_scene(scene):
     assert scene.ir_data.ndim == 2
     assert scene.ctp_data.ndim == 2
 
+
 ##=================================================##
 
-# Test de calculo de reflectividad. 
-# Chequeamos Flash Extent Density positivo e igualdad 
+# Test de calculo de reflectividad.
+# Chequeamos Flash Extent Density positivo e igualdad
 # de dimensiones entre las variables.
+
 
 def test_calculate_reflectivity_proxy(proxy):
 
     fed, reflectivity, lon_mesh, lat_mesh = proxy
 
-    assert fed.shape == (570,760)
+    assert fed.shape == (570, 760)
     assert fed.shape == reflectivity.shape
     assert fed.shape == lon_mesh.shape
     assert fed.shape == lat_mesh.shape
@@ -138,11 +151,13 @@ def test_calculate_reflectivity_proxy(proxy):
     assert fed.max() > 0
     assert np.all(fed >= 0)
 
+
 ##=================================================##
 
-# Test de objetos convectivos sobre un tiempo conocido. 
-# Chequeamos que haya poligonos y que por ejemplo, 
+# Test de objetos convectivos sobre un tiempo conocido.
+# Chequeamos que haya poligonos y que por ejemplo,
 # el area sea mayor a 100 km y los ejes tomen valores positivos.
+
 
 def test_extract_convective_objects(scene, proxy):
 
@@ -155,7 +170,7 @@ def test_extract_convective_objects(scene, proxy):
         lon_mesh=lon_mesh,
         lat_mesh=lat_mesh,
     )
-    
+
     assert len(polygons) == 8
     assert len(polygons) == len(metrics)
 
@@ -166,9 +181,10 @@ def test_extract_convective_objects(scene, proxy):
 
 ##=================================================##
 
-# Test sobre metricas de los objetos. 
-# Chequeamos que sean los valores correctos 
+# Test sobre metricas de los objetos.
+# Chequeamos que sean los valores correctos
 # y que este bien clasificado.
+
 
 def test_convective_object_geometry(scene, proxy):
 
