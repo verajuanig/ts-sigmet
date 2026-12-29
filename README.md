@@ -276,7 +276,8 @@ ts-sigmet/
 │       ├── redshift.py
 │       └── constantes.py
 ├── tests/
-│   └── test_downloads.py
+│   └── test_gold.py
+    └──producto_GOES_202612170500.nc
 ├── .dockerignore
 ├── .env.example
 ├── .gitignore
@@ -452,14 +453,57 @@ uv run ruff format --check .
 uv run mypy src
 uv run pytest -v
 ```
+Las pruebas automatizadas se describen en la sección Tests.
 
 Si CI finaliza correctamente en `main`, se construye el paquete mediante `uv build` y se publica como artifact del workflow.
 
+## 10. Tests
 
-## 10. Workflow
+El proyecto incorpora pruebas automatizadas mediante **pytest**, orientadas principalmente a verificar los cálculos y resultados de la capa Gold, responsable de la identificación y caracterización de objetos convectivos.
+
+Las pruebas se dividen en dos grupos:
+
+**1. Tests unitarios**
+
+Se utilizan datos geométricos y métricos controlados para comprobar el comportamiento de funciones específicas, independientemente de los productos satelitales de entrada.
+
+Se verifican:
+- La clasificación morfológica de los sistemas convectivos, contemplando las categorías QLCS, MCS, CC e IC.
+- El cálculo de propiedades geométricas de los objetos, incluyendo área y dimensiones de sus ejes principales.
+
+**2. Tests de integración sobre datos Silver**
+
+Se utiliza un archivo NetCDF de referencia, correspondiente a un producto Silver de GOES-19, seleccionado por su tamaño reducido y por contener algunos objetos convectivos detectados.
+
+A partir de este archivo se comprueba:
+- La correcta lectura del producto y sus metadatos.
+- La generación de la reflectividad proxy y la consistencia dimensional de las variables calculadas.
+- La extracción de objetos convectivos y la generación de sus métricas.
+- La validez geométrica de los polígonos y la consistencia de sus principales atributos, incluyendo área, reflectividad máxima, densidad de descargas eléctricas y clasificación morfológica.
+
+El archivo de referencia se almacena en `tests/`, permitiendo ejecutar estas pruebas de manera reproducible sin necesidad de descargar nuevamente los productos satelitales.
+
+**Ejecución**
+
+Con las dependencias instaladas en el entorno del proyecto, se pueden ejecutar todas las pruebas mediante:
+
+```bash
+uv run pytest
+```
+
+Para obtener un resumen más detallado de los resultados:
+
+```bash
+uv run pytest -v
+```
+
+Las pruebas permiten detectar regresiones en los cálculos y transformaciones de la capa Gold ante modificaciones futuras del código.
+
+
+## 11. Workflow
 ![Resumen de flujo del producto ts-sigmet](diagrama_ts_sigmet.png)
 
-## 11. Link al video de presentación 
+## 12. Link al video de presentación 
 https://drive.google.com/file/d/1xSmr5t-5qyysRGFmG3QD2i-k5Yhsr8Hg/view?usp=sharing 
 ---
 
